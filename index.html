@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Sayı Tahmin Oyunu</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background 0.5s, color 0.5s;
+            background: linear-gradient(135deg, #0b0e1a, #1a1f33);
+            color: #f0f3ff;
+        }
+        body.theme-light {
+            background: linear-gradient(135deg, #f0f0f5, #e0e4f0);
+            color: #1a1f33;
+        }
+        body.theme-colorful {
+            background: linear-gradient(135deg, #1a0b2e, #2e1a4a, #1a2e4a);
+            color: #f0f3ff;
+        }
+        body.theme-space {
+            background: #0a0a1a;
+            color: #f0f3ff;
+            background-image: radial-gradient(white 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .app-wrapper {
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* ===== LOGIN MODAL ===== */
+        .login-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .login-modal.hidden {
+            display: none;
+        }
+        .login-box {
+            background: #1a1f33;
+            border-radius: 30px;
+            padding: 40px;
+            max-width: 420px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
+        }
+        body.theme-light .login-box {
+            background: #f0f0f5;
+            color: #1a1f33;
+        }
+        body.theme-colorful .login-box {
+            background: #2a1a4a;
+        }
+        body.theme-space .login-box {
+            background: #0a0a2a;
+        }
+        .login-box h2 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 6px;
+        }
+        .login-box .sub {
+            text-align: center;
+            opacity: 0.6;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+        .login-box input {
+            width: 100%;
+            padding: 14px 18px;
+            border-radius: 60px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.2);
+            color: inherit;
+            font-size: 16px;
+            outline: none;
+            transition: 0.2s;
+            margin-bottom: 12px;
+        }
+        .login-box input:focus {
+            border-color: #f7b731;
+        }
+        .login-box .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            background: #f7b731;
+            color: #0b0e1a;
+            transition: 0.2s;
+            margin-bottom: 10px;
+        }
+        .login-box .btn:hover {
+            background: #fcc44a;
+            transform: scale(1.02);
+        }
+        .login-box .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: inherit;
+        }
+        .login-box .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .login-box .toggle-text {
+            text-align: center;
+            font-size: 13px;
+            opacity: 0.6;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        .login-box .toggle-text:hover {
+            opacity: 1;
+        }
+        .login-box .error-msg {
+            color: #ff6b6b;
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 10px;
+            min-height: 20px;
+        }
+
+        /* ===== OYUN KONTEYNERİ ===== */
+        .container {
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 32px;
+            padding: 28px 32px;
+            width: 100%;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            transition: background 0.5s, border-color 0.5s;
+        }
+        body.theme-light .container {
+            background: rgba(255, 255, 255, 0.6);
+            border-color: rgba(0, 0, 0, 0.1);
+        }
+        body.theme-colorful .container {
+            background: rgba(20, 10, 40, 0.6);
+            border-color: rgba(200, 100, 255, 0.2);
+        }
+        body.theme-space .container {
+            background: rgba(10, 10, 30, 0.7);
+            border-color: rgba(100, 150, 255, 0.15);
+        }
+
+        .user-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 60px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .user-header .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+        }
+        .user-header .user-info .username {
+            font-weight: 700;
+            color: #f7b731;
+        }
+        .user-header .user-info .total-score {
+            background: rgba(247, 183, 49, 0.15);
+            padding: 4px 14px;
+            border-radius: 40px;
+            border: 1px solid rgba(247, 183, 49, 0.3);
+        }
+        .user-header .logout-btn {
+            padding: 6px 18px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 0, 0, 0.1);
+            color: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .user-header .logout-btn:hover {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: #ff6b6b;
+        }
+
+        h1 {
+            text-align: center;
+            font-weight: 700;
+            font-size: 26px;
+            letter-spacing: 2px;
+            margin-top: 0;
+            margin-bottom: 2px;
+        }
+        body.theme-colorful h1 {
+            background: linear-gradient(90deg, #ff6b6b, #ffcc02, #4cd964, #6bcfff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        body.theme-space h1 {
+            color: #6bcfff;
+            text-shadow: 0 0 30px rgba(100, 200, 255, 0.3);
+        }
+        body.theme-light h1 {
+            color: #1a1f33;
+        }
+        body.theme-dark h1 {
+            background: linear-gradient(90deg, #f7b731, #f5a623);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            font-size: 13px;
+            opacity: 0.7;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 8px;
+        }
+
+        .settings-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .settings-bar select,
+        .settings-bar button {
+            padding: 6px 14px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(0, 0, 0, 0.25);
+            color: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-weight: 600;
+            backdrop-filter: blur(4px);
+        }
+        .settings-bar select:hover,
+        .settings-bar button:hover {
+            border-color: #f7b731;
+            background: rgba(247, 183, 49, 0.15);
+        }
+        .settings-bar select option {
+            background: #1a1f33;
+            color: #f0f3ff;
+        }
+        body.theme-light .settings-bar select option {
+            background: #f0f0f5;
+            color: #1a1f33;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .mode-btn {
+            padding: 6px 20px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 40px;
+            background: transparent;
+            color: inherit;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+            opacity: 0.5;
+        }
+        .mode-btn:hover:not(:disabled) {
+            opacity: 0.8;
+        }
+        .mode-btn.active {
+            border-color: #f7b731;
+            background: rgba(247, 183, 49, 0.15);
+            color: #f7b731;
+            opacity: 1;
+        }
+        .mode-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 60px;
+            padding: 10px 18px;
+            margin-bottom: 14px;
+            font-weight: 500;
+            font-size: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .info-panel span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .badge {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2px 12px;
+            border-radius: 40px;
+            font-weight: 700;
+        }
+
+        .hint-area {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .hint-btn {
+            padding: 8px 22px;
+            border: 2px solid rgba(247, 183, 49, 0.3);
+            border-radius: 40px;
+            background: rgba(247, 183, 49, 0.05);
+            color: inherit;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .hint-btn:hover:not(:disabled) {
+            border-color: #f7b731;
+            background: rgba(247, 183, 49, 0.15);
+        }
+        .hint-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .hint-btn.ready {
+            border-color: #4cd964;
+            color: #4cd964;
+        }
+        .hint-timer {
+            font-size: 13px;
+            opacity: 0.6;
+        }
+
+        .easy-hint {
+            background: rgba(247, 183, 49, 0.08);
+            border: 1px dashed rgba(247, 183, 49, 0.2);
+            border-radius: 10px;
+            padding: 6px 12px;
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #c4b07a;
+            text-align: center;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .input-area input {
+            flex: 2;
+            min-width: 120px;
+            padding: 14px 18px;
+            border-radius: 60px;
+            border: none;
+            background: rgba(0, 0, 0, 0.3);
+            color: inherit;
+            font-size: 20px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            text-align: center;
+            outline: 2px solid transparent;
+            transition: 0.2s;
+        }
+        .input-area input:focus {
+            outline: 2px solid #f7b731;
+        }
+        .input-area input::placeholder {
+            letter-spacing: 1px;
+            font-weight: 300;
+            font-size: 14px;
+            opacity: 0.5;
+        }
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: 0.2s;
+            background: #f7b731;
+            color: #0b0e1a;
+            box-shadow: 0 4px 0 #b57d1a;
+            flex: 1;
+            min-width: 80px;
+        }
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #b57d1a;
+        }
+        .btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #b57d1a;
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #b57d1a;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: inherit;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .btn-small {
+            padding: 10px 16px;
+            font-size: 13px;
+            flex: 0.5;
+            min-width: 60px;
+        }
+
+        .message-box {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 14px;
+            padding: 10px 16px;
+            margin: 8px 0 12px;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            border-left: 4px solid #f7b731;
+            font-size: 14px;
+            line-height: 1.5;
+            transition: 0.3s;
+        }
+
+        .guess-display {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 14px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            font-family: 'Courier New', monospace;
+            min-height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .digit-box {
+            display: inline-block;
+            width: 40px;
+            height: 46px;
+            line-height: 46px;
+            text-align: center;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            font-size: 22px;
+            font-weight: 700;
+            transition: 0.3s;
+        }
+        .digit-correct {
+            background: #1d6b3a;
+            color: #4cd964;
+            box-shadow: 0 0 20px rgba(76, 217, 100, 0.2);
+        }
+        .digit-wrong-place {
+            background: #6b5a1d;
+            color: #ffcc02;
+            box-shadow: 0 0 20px rgba(255, 204, 2, 0.2);
+        }
+        .digit-absent {
+            background: rgba(0, 0, 0, 0.3);
+            color: rgba(255, 255, 255, 0.2);
+        }
+
+        .history {
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 16px;
+            padding: 8px 6px 4px 6px;
+            max-height: 180px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .history::-webkit-scrollbar {
+            width: 4px;
+        }
+        .history::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+        }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 12px;
+            margin-bottom: 3px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 30px;
+            font-size: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            flex-wrap: wrap;
+            gap: 2px;
+        }
+        .history-item .guess-digits {
+            font-weight: 700;
+            letter-spacing: 2px;
+            font-family: 'Courier New', monospace;
+        }
+        .history-item .result {
+            font-weight: 600;
+            font-size: 12px;
+        }
+        .history-item .detail {
+            font-size: 12px;
+            opacity: 0.6;
+        }
+        .bull {
+            color: #4cd964;
+        }
+        .cow {
+            color: #ffcc02;
+        }
+        .win {
+            background: rgba(76, 217, 100, 0.15);
+            border-color: #4cd964;
+        }
+        .lose {
+            background: rgba(255, 100, 100, 0.15);
+            border-color: #ff6b6b;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 12px;
+            font-size: 11px;
+            opacity: 0.5;
+        }
+
+        /* ===== SCOREBOARD ===== */
+        .scoreboard-container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 32px;
+            padding: 20px 24px;
+            width: 100%;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+            transition: background 0.5s, border-color 0.5s;
+        }
+        body.theme-light .scoreboard-container {
+            background: rgba(255, 255, 255, 0.4);
+            border-color: rgba(0, 0, 0, 0.1);
+        }
+        body.theme-colorful .scoreboard-container {
+            background: rgba(20, 10, 40, 0.5);
+            border-color: rgba(200, 100, 255, 0.15);
+        }
+        body.theme-space .scoreboard-container {
+            background: rgba(10, 10, 30, 0.5);
+            border-color: rgba(100, 150, 255, 0.1);
+        }
+
+        .scoreboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .scoreboard-header h2 {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .scoreboard-header .refresh-btn {
+            padding: 4px 16px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(0, 0, 0, 0.2);
+            color: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .scoreboard-header .refresh-btn:hover {
+            border-color: #f7b731;
+            background: rgba(247, 183, 49, 0.1);
+        }
+
+        .scoreboard-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .scoreboard-tabs button {
+            padding: 4px 16px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: transparent;
+            color: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            opacity: 0.5;
+        }
+        .scoreboard-tabs button:hover {
+            opacity: 0.8;
+        }
+        .scoreboard-tabs button.active {
+            border-color: #f7b731;
+            background: rgba(247, 183, 49, 0.1);
+            color: #f7b731;
+            opacity: 1;
+        }
+
+        .scoreboard-list {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .scoreboard-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .scoreboard-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+        }
+
+        .score-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 30px;
+            margin-bottom: 3px;
+            background: rgba(255, 255, 255, 0.03);
+            font-size: 13px;
+            transition: 0.2s;
+        }
+        .score-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .score-item .rank {
+            font-weight: 700;
+            min-width: 30px;
+            opacity: 0.5;
+        }
+        .score-item .rank.gold {
+            color: #ffcc02;
+            opacity: 1;
+        }
+        .score-item .rank.silver {
+            color: #c0c0c0;
+            opacity: 1;
+        }
+        .score-item .rank.bronze {
+            color: #cd7f32;
+            opacity: 1;
+        }
+        .score-item .name {
+            font-weight: 600;
+            flex: 1;
+            margin: 0 10px;
+        }
+        .score-item .score {
+            font-weight: 700;
+            color: #f7b731;
+        }
+        .score-item .detail {
+            font-size: 11px;
+            opacity: 0.5;
+            margin-left: 10px;
+        }
+
+        .scoreboard-empty {
+            text-align: center;
+            opacity: 0.4;
+            padding: 20px 0;
+            font-size: 14px;
+        }
+
+        /* ===== KONFETİ ===== */
+        .confetti-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+            overflow: hidden;
+        }
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            top: -10px;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(110vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        /* ===== KARARMA ===== */
+        .dark-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            animation: darkFade 1s ease-out;
+        }
+        .dark-overlay.active {
+            display: flex;
+        }
+        .dark-overlay .lose-text {
+            color: #ff6b6b;
+            font-size: 48px;
+            font-weight: 900;
+            text-align: center;
+            text-shadow: 0 0 60px rgba(255, 100, 100, 0.5);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        .dark-overlay .lose-text small {
+            display: block;
+            font-size: 20px;
+            font-weight: 400;
+            color: #aaa;
+            margin-top: 10px;
+        }
+        .dark-overlay .lose-text .close-btn {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 30px;
+            background: #f7b731;
+            color: #0b0e1a;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            animation: none;
+        }
+        @keyframes darkFade {
+            0% {
+                opacity: 0;
+            }
+            100% {
+                opacity: 1;
+            }
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 16px 14px;
+                border-radius: 24px;
+            }
+            .scoreboard-container {
+                padding: 14px 16px;
+            }
+            h1 {
+                font-size: 20px;
+            }
+            .digit-box {
+                width: 34px;
+                height: 40px;
+                line-height: 40px;
+                font-size: 18px;
+            }
+            .guess-display {
+                font-size: 20px;
+                letter-spacing: 3px;
+                padding: 8px 10px;
+            }
+            .info-panel {
+                font-size: 11px;
+                padding: 8px 12px;
+            }
+            .input-area input {
+                font-size: 18px;
+                padding: 12px 14px;
+                min-width: 80px;
+            }
+            .btn {
+                font-size: 13px;
+                padding: 12px 16px;
+                min-width: 60px;
+            }
+            .settings-bar select,
+            .settings-bar button {
+                font-size: 11px;
+                padding: 4px 10px;
+            }
+            .dark-overlay .lose-text {
+                font-size: 30px;
+            }
+            .hint-btn {
+                font-size: 12px;
+                padding: 6px 16px;
+            }
+            .mode-btn {
+                font-size: 12px;
+                padding: 4px 14px;
+            }
+            .login-box {
+                padding: 24px 20px;
+            }
+            .score-item {
+                font-size: 12px;
+                padding: 4px 10px;
+            }
+            .user-header {
+                font-size: 12px;
+                padding: 8px 12px;
+            }
+        }
+        @media (max-width: 380px) {
+            .digit-box {
+                width: 28px;
+                height: 34px;
+                line-height: 34px;
+                font-size: 15px;
+            }
+            .guess-display {
+                letter-spacing: 2px;
+            }
+        }
+    </style>
+</head>
+<body class="theme-dark">
+
+    <!-- ===== LOGIN MODAL ===== -->
+    <div class="login-modal" id="loginModal">
+        <div class="login-box">
+            <h2>🔐 Giriş Yap</h2>
+            <div class="sub" id="loginSub">Hesabınla devam et</div>
+            <div class="error-msg" id="loginError"></div>
+            <input type="text" id="loginUsername" placeholder="Kullanıcı Adı" />
+            <input type="password" id="loginPassword" placeholder="Şifre" />
+            <button class="btn" id="loginBtn">Giriş Yap</button>
+            <button class="btn btn-secondary" id="registerBtn">Kayıt Ol</button>
+            <div class="toggle-text" id="toggleMode">Hesabın yok mu? Kayıt ol</div>
+        </div>
+    </div>
+
+    <div class="app-wrapper">
+        <!-- ===== OYUN ===== -->
+        <div class="container">
+            <!-- Kullanıcı Bilgileri -->
+            <div class="user-header" id="userHeader">
+                <div class="user-info">
+                    <span>👤 <span class="username" id="displayUsername">Misafir</span></span>
+                    <span class="total-score">⭐ Toplam: <span id="totalScore">0</span></span>
+                    <span>🎮 <span id="gamesPlayed">0</span> oyun</span>
+                </div>
+                <button class="logout-btn" id="logoutBtn">🚪 Çıkış</button>
+            </div>
+
+            <h1>🔢 SAYI TAHMİN</h1>
+            <div class="subtitle">4 haneli · 0 başta olmaz · rakamlar tekrar edebilir</div>
+
+            <div class="settings-bar">
+                <select id="themeSelect">
+                    <option value="dark">🌙 Karanlık</option>
+                    <option value="light">☀️ Aydınlık</option>
+                    <option value="colorful">🌈 Renkli</option>
+                    <option value="space">🚀 Uzay</option>
+                </select>
+                <button id="newGameBtn" class="btn-secondary btn-small">🔄 Yeni</button>
+            </div>
+
+            <div class="mode-selector">
+                <button class="mode-btn active" data-mode="easy" id="easyModeBtn">🟢 Kolay Mod</button>
+                <button class="mode-btn" data-mode="hard" id="hardModeBtn">🔴 Zor Mod</button>
+            </div>
+
+            <div class="info-panel">
+                <span>🎯 <span class="badge" id="remainingGuesses">10</span> hak</span>
+                <span>📋 <span class="badge" id="guessCount">0</span> tahmin</span>
+                <span>⭐ <span class="badge" id="scoreDisplay">0</span> puan</span>
+                <span>🏆 <span class="badge" id="gameStatus">▶ Oynanıyor</span></span>
+            </div>
+
+            <div class="easy-hint" id="easyHint">💡 Kolay mod: doğru rakamlar yeşil ✅ · yanlış yerdekiler sarı ⭐</div>
+
+            <div class="hint-area">
+                <button class="hint-btn" id="hintBtn">💡 İpucu İste</button>
+                <span class="hint-timer" id="hintTimer">⏳ 30:00</span>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="guessInput" placeholder="1234" maxlength="4" autocomplete="off" inputmode="numeric" />
+                <button class="btn" id="guessBtn">TAHMİN ET</button>
+            </div>
+
+            <div class="guess-display" id="guessDisplay">
+                <span style="opacity:0.4; font-weight:300; font-size:14px; letter-spacing:1px;">Tahminini gir 👆</span>
+            </div>
+
+            <div class="message-box" id="messageBox">💡 4 haneli sayı gir ve başla!</div>
+
+            <div class="history" id="historyContainer">
+                <div style="text-align:center; opacity:0.4; padding:12px 0; font-size:13px;">Tahminler burada...</div>
+            </div>
+            <div class="footer">🐂 Doğru yer · 🐄 Var ama yanlış yer</div>
+        </div>
+
+        <!-- ===== SCOREBOARD ===== -->
+        <div class="scoreboard-container">
+            <div class="scoreboard-header">
+                <h2>🏆 Lider Tablosu (Toplam Puan)</h2>
+                <button class="refresh-btn" id="refreshScoreboard">🔄 Yenile</button>
+            </div>
+            <div class="scoreboard-list" id="scoreboardList">
+                <div class="scoreboard-empty">🏃 Skorlar yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== KONFETİ ===== -->
+    <div class="confetti-container" id="confettiContainer"></div>
+
+    <!-- ===== KARARMA ===== -->
+    <div class="dark-overlay" id="darkOverlay">
+        <div class="lose-text">
+            💀 KAYBETTİN!
+            <small id="loseSecret">Gizli sayı: 1234</small>
+            <div class="close-btn" id="loseCloseBtn">Kapat</div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // SUPABASE BAĞLANTISI
+        // ============================================================
+        const SUPABASE_URL = 'https://pspezbrcayuvnnrqzexf.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzcGV6YnJjYXl1dm5ucnF6ZXhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM1MTA4OTcsImV4cCI6MjA5OTA4Njg5N30.IJSmkoNxR0q4CRGpAvKmYD4x98JvYypFCIrZNsTx3hE';
+
+        let supabaseClient = null;
+        try {
+            if (typeof window.supabase !== 'undefined' && window.supabase.createClient) {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                console.log('✅ Supabase bağlantısı başarılı');
+            }
+        } catch (e) {
+            console.error('❌ Supabase bağlantı hatası:', e);
+        }
+
+        // ============================================================
+        // OYUN DURUMU
+        // ============================================================
+        let secretNumber = '';
+        let remaining = 10;
+        let totalGuesses = 0;
+        let currentScore = 0;
+        let gameOver = false;
+        let history = [];
+        let easyMode = true;
+        let currentUser = null; // { id, username, total_score, games_played }
+
+        const HINT_COOLDOWN = 30;
+        let lastHintTime = parseInt(localStorage.getItem('lastHintTime')) || 0;
+
+        // ============================================================
+        // DOM ELEMENTLERİ
+        // ============================================================
+        const loginModal = document.getElementById('loginModal');
+        const loginUsername = document.getElementById('loginUsername');
+        const loginPassword = document.getElementById('loginPassword');
+        const loginBtn = document.getElementById('loginBtn');
+        const registerBtn = document.getElementById('registerBtn');
+        const toggleMode = document.getElementById('toggleMode');
+        const loginError = document.getElementById('loginError');
+        const loginSub = document.getElementById('loginSub');
+
+        const guessInput = document.getElementById('guessInput');
+        const guessBtn = document.getElementById('guessBtn');
+        const newGameBtn = document.getElementById('newGameBtn');
+        const messageBox = document.getElementById('messageBox');
+        const historyContainer = document.getElementById('historyContainer');
+        const remainingSpan = document.getElementById('remainingGuesses');
+        const guessCountSpan = document.getElementById('guessCount');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const gameStatusSpan = document.getElementById('gameStatus');
+        const guessDisplay = document.getElementById('guessDisplay');
+        const hintBtn = document.getElementById('hintBtn');
+        const hintTimer = document.getElementById('hintTimer');
+        const easyHint = document.getElementById('easyHint');
+        const easyModeBtn = document.getElementById('easyModeBtn');
+        const hardModeBtn = document.getElementById('hardModeBtn');
+        const themeSelect = document.getElementById('themeSelect');
+        const confettiContainer = document.getElementById('confettiContainer');
+        const darkOverlay = document.getElementById('darkOverlay');
+        const loseSecret = document.getElementById('loseSecret');
+        const loseCloseBtn = document.getElementById('loseCloseBtn');
+        const scoreboardList = document.getElementById('scoreboardList');
+        const refreshBtn = document.getElementById('refreshScoreboard');
+
+        const displayUsername = document.getElementById('displayUsername');
+        const totalScoreSpan = document.getElementById('totalScore');
+        const gamesPlayedSpan = document.getElementById('gamesPlayed');
+        const logoutBtn = document.getElementById('logoutBtn');
+
+        let isLoginMode = true;
+
+        // ============================================================
+        // YARDIMCI FONKSİYONLAR
+        // ============================================================
+        function generateSecret() {
+            const first = Math.floor(Math.random() * 9) + 1;
+            let digits = [first];
+            for (let i = 0; i < 3; i++) {
+                digits.push(Math.floor(Math.random() * 10));
+            }
+            return digits.join('');
+        }
+
+        function isValidGuess(str) {
+            if (str.length !== 4) return false;
+            if (!/^\d{4}$/.test(str)) return false;
+            if (str[0] === '0') return false;
+            return true;
+        }
+
+        function calculateBullsCows(guess, secret) {
+            const s = secret.split('');
+            const g = guess.split('');
+            let bulls = 0,
+                cows = 0;
+            for (let i = 0; i < 4; i++) {
+                if (g[i] === s[i]) bulls++;
+            }
+            const sc = {},
+                gc = {};
+            for (let i = 0; i < 4; i++) {
+                sc[s[i]] = (sc[s[i]] || 0) + 1;
+                gc[g[i]] = (gc[g[i]] || 0) + 1;
+            }
+            let total = 0;
+            for (let k in gc) {
+                if (sc[k]) total += Math.min(sc[k], gc[k]);
+            }
+            cows = total - bulls;
+            return { bulls, cows };
+        }
+
+        function analyzeGuess(guess, secret) {
+            const s = secret.split('');
+            const g = guess.split('');
+            const result = [];
+            const sCopy = [...s];
+            const gCopy = [...g];
+            for (let i = 0; i < 4; i++) {
+                if (gCopy[i] === sCopy[i]) {
+                    result.push({ digit: gCopy[i], status: 'correct' });
+                    sCopy[i] = null;
+                    gCopy[i] = null;
+                } else {
+                    result.push({ digit: gCopy[i], status: null });
+                }
+            }
+            for (let i = 0; i < 4; i++) {
+                if (result[i].status === null && gCopy[i] !== null) {
+                    const idx = sCopy.indexOf(gCopy[i]);
+                    if (idx !== -1) {
+                        result[i].status = 'wrongPlace';
+                        sCopy[idx] = null;
+                    } else {
+                        result[i].status = 'absent';
+                    }
+                }
+            }
+            return result;
+        }
+
+        function calculateWinScore(usedGuesses, isEasy) {
+            let base = (10 - usedGuesses) * 10 + 50;
+            if (base < 10) base = 10;
+            if (!isEasy) {
+                base = Math.floor(base * 1.5);
+            }
+            return Math.max(10, base);
+        }
+
+        // ============================================================
+        // AUTH FONKSİYONLARI
+        // ============================================================
+        async function hashPassword(password) {
+            // Basit hash - gerçek uygulamada bcrypt vb kullanılmalı
+            let hash = 0;
+            for (let i = 0; i < password.length; i++) {
+                const char = password.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return 'hash_' + Math.abs(hash).toString(36);
+        }
+
+        async function login(username, password) {
+            if (!supabaseClient) {
+                loginError.textContent = '❌ Veritabanı bağlantısı yok!';
+                return false;
+            }
+
+            const hashed = await hashPassword(password);
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('users')
+                    .select('*')
+                    .eq('username', username)
+                    .eq('password', hashed)
+                    .single();
+
+                if (error) {
+                    loginError.textContent = '❌ Kullanıcı bulunamadı!';
+                    return false;
+                }
+
+                if (data) {
+                    currentUser = data;
+                    loginModal.classList.add('hidden');
+                    updateUserUI();
+                    await loadScoreboard();
+                    newGame();
+                    return true;
+                }
+            } catch (e) {
+                loginError.textContent = '❌ Bir hata oluştu!';
+                console.error(e);
+            }
+            return false;
+        }
+
+        async function register(username, password) {
+            if (!supabaseClient) {
+                loginError.textContent = '❌ Veritabanı bağlantısı yok!';
+                return false;
+            }
+
+            if (username.length < 3) {
+                loginError.textContent = '❌ Kullanıcı adı en az 3 karakter!';
+                return false;
+            }
+            if (password.length < 4) {
+                loginError.textContent = '❌ Şifre en az 4 karakter!';
+                return false;
+            }
+
+            const hashed = await hashPassword(password);
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('users')
+                    .insert([{
+                        username: username,
+                        password: hashed,
+                        total_score: 0,
+                        games_played: 0
+                    }])
+                    .select()
+                    .single();
+
+                if (error) {
+                    if (error.code === '23505') {
+                        loginError.textContent = '❌ Bu kullanıcı adı zaten alınmış!';
+                    } else {
+                        loginError.textContent = '❌ Kayıt olurken hata oluştu!';
+                    }
+                    return false;
+                }
+
+                if (data) {
+                    currentUser = data;
+                    loginModal.classList.add('hidden');
+                    updateUserUI();
+                    await loadScoreboard();
+                    newGame();
+                    return true;
+                }
+            } catch (e) {
+                loginError.textContent = '❌ Bir hata oluştu!';
+                console.error(e);
+            }
+            return false;
+        }
+
+        function logout() {
+            currentUser = null;
+            loginModal.classList.remove('hidden');
+            loginUsername.value = '';
+            loginPassword.value = '';
+            loginError.textContent = '';
+            isLoginMode = true;
+            loginBtn.textContent = 'Giriş Yap';
+            registerBtn.style.display = 'block';
+            toggleMode.textContent = 'Hesabın yok mu? Kayıt ol';
+            loginSub.textContent = 'Hesabınla devam et';
+            displayUsername.textContent = 'Misafir';
+            totalScoreSpan.textContent = '0';
+            gamesPlayedSpan.textContent = '0';
+            scoreboardList.innerHTML = '<div class="scoreboard-empty">🏃 Lütfen giriş yapın...</div>';
+        }
+
+        function updateUserUI() {
+            if (currentUser) {
+                displayUsername.textContent = currentUser.username;
+                totalScoreSpan.textContent = currentUser.total_score || 0;
+                gamesPlayedSpan.textContent = currentUser.games_played || 0;
+            }
+        }
+
+        // ============================================================
+        // SCOREBOARD - TOPLAM PUANA GÖRE
+        // ============================================================
+        async function loadScoreboard() {
+            if (!supabaseClient) {
+                scoreboardList.innerHTML =
+                    `<div class="scoreboard-empty">⚠️ Veritabanı bağlantısı yok.</div>`;
+                return;
+            }
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('users')
+                    .select('username, total_score, games_played')
+                    .order('total_score', { ascending: false })
+                    .limit(50);
+
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    scoreboardList.innerHTML = `<div class="scoreboard-empty">🏃 Henüz oyuncu yok. İlk sen ol! 🏃</div>`;
+                    return;
+                }
+
+                let html = '';
+                data.forEach((item, index) => {
+                    const rank = index + 1;
+                    let rankClass = 'rank';
+                    if (rank === 1) rankClass += ' gold';
+                    else if (rank === 2) rankClass += ' silver';
+                    else if (rank === 3) rankClass += ' bronze';
+
+                    const isMe = currentUser && item.username === currentUser.username;
+
+                    html += `
+                            <div class="score-item" style="${isMe ? 'background: rgba(247,183,49,0.1); border: 1px solid rgba(247,183,49,0.3);' : ''}">
+                                <span class="${rankClass}">#${rank}</span>
+                                <span class="name">${escapeHtml(item.username)} ${isMe ? '👈' : ''}</span>
+                                <span class="score">⭐ ${item.total_score || 0}</span>
+                                <span class="detail">${item.games_played || 0} oyun</span>
+                            </div>
+                        `;
+                });
+                scoreboardList.innerHTML = html;
+            } catch (error) {
+                console.error('Scoreboard hatası:', error);
+                scoreboardList.innerHTML = `<div class="scoreboard-empty">⚠️ Skorlar yüklenirken hata oluştu.</div>`;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ============================================================
+        // SKOR KAYDET - TOPLAM PUANA EKLE
+        // ============================================================
+        async function saveGameScore(score, guesses, mode) {
+            if (!supabaseClient || !currentUser) {
+                console.warn('⚠️ Kullanıcı giriş yapmamış veya bağlantı yok');
+                return false;
+            }
+
+            try {
+                // 1. Oyun skorunu kaydet
+                const { error: scoreError } = await supabaseClient
+                    .from('game_scores')
+                    .insert([{
+                        user_id: currentUser.id,
+                        score: score,
+                        guesses: guesses,
+                        mode: mode
+                    }]);
+
+                if (scoreError) throw scoreError;
+
+                // 2. Kullanıcının toplam puanını ve oyun sayısını güncelle
+                const newTotal = (currentUser.total_score || 0) + score;
+                const newGames = (currentUser.games_played || 0) + 1;
+
+                const { error: updateError } = await supabaseClient
+                    .from('users')
+                    .update({
+                        total_score: newTotal,
+                        games_played: newGames
+                    })
+                    .eq('id', currentUser.id);
+
+                if (updateError) throw updateError;
+
+                // 3. Local güncelle
+                currentUser.total_score = newTotal;
+                currentUser.games_played = newGames;
+                updateUserUI();
+
+                return true;
+            } catch (error) {
+                console.error('Skor kaydetme hatası:', error);
+                return false;
+            }
+        }
+
+        // ============================================================
+        // KONFETİ
+        // ============================================================
+        function fireConfetti() {
+            const colors = ['#ff6b6b', '#ffcc02', '#4cd964', '#6bcfff', '#ff6bff', '#ff9933', '#66ffcc'];
+            const container = confettiContainer;
+            container.innerHTML = '';
+            for (let i = 0; i < 150; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti';
+                el.style.left = Math.random() * 100 + '%';
+                el.style.background = colors[Math.floor(Math.random() * colors.length)];
+                el.style.width = (Math.random() * 8 + 4) + 'px';
+                el.style.height = (Math.random() * 8 + 4) + 'px';
+                el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                el.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                el.style.animationDelay = (Math.random() * 1.5) + 's';
+                container.appendChild(el);
+            }
+            setTimeout(() => container.innerHTML = '', 4500);
+        }
+
+        // ============================================================
+        // KARARMA
+        // ============================================================
+        function showDarkOverlay(secret) {
+            loseSecret.textContent = 'Gizli sayı: ' + secret;
+            darkOverlay.classList.add('active');
+        }
+
+        function hideDarkOverlay() {
+            darkOverlay.classList.remove('active');
+        }
+
+        // ============================================================
+        // İPUCU
+        // ============================================================
+        function updateHintUI() {
+            const now = Date.now();
+            const elapsed = (now - lastHintTime) / 1000;
+            const remainingTime = Math.max(0, HINT_COOLDOWN - elapsed);
+
+            if (remainingTime <= 0) {
+                hintBtn.disabled = false;
+                hintBtn.textContent = '💡 İpucu İste (Hazır)';
+                hintBtn.classList.add('ready');
+                hintTimer.textContent = '✅ Hazır';
+                return;
+            }
+
+            hintBtn.disabled = true;
+            hintBtn.classList.remove('ready');
+            const secs = Math.floor(remainingTime);
+            hintTimer.textContent = `⏳ ${secs}s`;
+        }
+
+        function useHint() {
+            if (gameOver) {
+                setMessage('⛔ Oyun bitti. Yeni oyun başlat.', true);
+                return;
+            }
+            const now = Date.now();
+            const elapsed = (now - lastHintTime) / 1000;
+            if (elapsed < HINT_COOLDOWN) {
+                setMessage('⏳ İpucu için bekle!', true);
+                return;
+            }
+
+            const sArr = secretNumber.split('');
+            const usedIndices = new Set();
+            const count = 1 + Math.floor(Math.random() * 2);
+            let hints = [];
+            for (let i = 0; i < count; i++) {
+                let idx;
+                let attempts = 0;
+                do {
+                    idx = Math.floor(Math.random() * 4);
+                    attempts++;
+                } while (usedIndices.has(idx) && attempts < 20);
+                if (!usedIndices.has(idx)) {
+                    usedIndices.add(idx);
+                    hints.push(`${idx + 1}. sırada: ${sArr[idx]}`);
+                }
+            }
+
+            lastHintTime = now;
+            localStorage.setItem('lastHintTime', String(lastHintTime));
+            setMessage(`💡 İpucu: ${hints.join(' · ')}`, false);
+            updateHintUI();
+        }
+
+        // ============================================================
+        // OYUN DURUMU GÜNCELLEME
+        // ============================================================
+        function updateUI() {
+            remainingSpan.textContent = remaining;
+            guessCountSpan.textContent = totalGuesses;
+            scoreDisplay.textContent = currentScore;
+
+            if (gameOver) {
+                if (remaining === 0) {
+                    gameStatusSpan.textContent = '💀 Kaybettin';
+                    gameStatusSpan.style.color = '#ff6b6b';
+                } else {
+                    gameStatusSpan.textContent = '🏆 Kazandın!';
+                    gameStatusSpan.style.color = '#4cd964';
+                }
+                guessBtn.disabled = true;
+                guessInput.disabled = true;
+            } else {
+                gameStatusSpan.textContent = '▶ Oynanıyor';
+                gameStatusSpan.style.color = '';
+                guessBtn.disabled = false;
+                guessInput.disabled = false;
+                guessInput.focus();
+            }
+
+            easyModeBtn.disabled = !gameOver;
+            hardModeBtn.disabled = !gameOver;
+
+            if (history.length === 0) {
+                historyContainer.innerHTML =
+                    `<div style="text-align:center; opacity:0.4; padding:12px 0; font-size:13px;">Tahminler burada...</div>`;
+                return;
+            }
+
+            let html = '';
+            for (let i = history.length - 1; i >= 0; i--) {
+                const item = history[i];
+                const isWin = (item.bulls === 4);
+                const isLose = (i === history.length - 1 && gameOver && !isWin);
+                let cls = 'history-item';
+                if (isWin) cls += ' win';
+                else if (isLose && remaining === 0) cls += ' lose';
+
+                let detailText = '';
+                if (easyMode && item.wrongPlaceDigits && item.wrongPlaceDigits.length > 0) {
+                    detailText = `⚠️ Yanlış yerde: ${item.wrongPlaceDigits.join(', ')}`;
+                }
+
+                html += `
+                        <div class="${cls}">
+                            <span class="guess-digits">${item.guess}</span>
+                            <span class="result">
+                                <span class="bull">🐂 ${item.bulls}</span>
+                                <span class="cow">🐄 ${item.cows}</span>
+                                ${detailText ? `<span class="detail">· ${detailText}</span>` : ''}
+                                ${item.points ? `⭐ +${item.points}` : ''}
+                            </span>
+                        </div>
+                    `;
+            }
+            historyContainer.innerHTML = html;
+        }
+
+        function updateGuessDisplay(analysis) {
+            if (!analysis || analysis.length === 0) {
+                guessDisplay.innerHTML =
+                    `<span style="opacity:0.4; font-weight:300; font-size:14px; letter-spacing:1px;">Tahminini gir 👆</span>`;
+                return;
+            }
+            let html = '';
+            for (let item of analysis) {
+                let cls = 'digit-box';
+                if (item.status === 'correct') cls += ' digit-correct';
+                else if (item.status === 'wrongPlace') cls += ' digit-wrong-place';
+                else cls += ' digit-absent';
+                html += `<span class="${cls}">${item.digit}</span>`;
+            }
+            guessDisplay.innerHTML = html;
+        }
+
+        function setMessage(msg, isError = false) {
+            messageBox.textContent = msg;
+            messageBox.style.borderLeftColor = isError ? '#ff6b6b' : '#f7b731';
+        }
+
+        // ============================================================
+        // MOD
+        // ============================================================
+        function setMode(easy) {
+            if (!gameOver) {
+                setMessage('⚠️ Oyun devam ederken mod değiştiremezsin!', true);
+                return;
+            }
+            easyMode = easy;
+            easyModeBtn.classList.toggle('active', easy);
+            hardModeBtn.classList.toggle('active', !easy);
+            easyHint.style.display = easy ? 'block' : 'none';
+            setMessage(easy ? '🟢 Kolay mod seçildi.' : '🔴 Zor mod seçildi.');
+            updateUI();
+        }
+
+        // ============================================================
+        // YENİ OYUN
+        // ============================================================
+        function newGame() {
+            secretNumber = generateSecret();
+            remaining = 10;
+            totalGuesses = 0;
+            gameOver = false;
+            history = [];
+            currentScore = 0;
+            guessInput.value = '';
+            guessInput.disabled = false;
+            guessBtn.disabled = false;
+            guessDisplay.innerHTML =
+                `<span style="opacity:0.4; font-weight:300; font-size:14px; letter-spacing:1px;">Tahminini gir 👆</span>`;
+            setMessage('🔄 Yeni oyun başladı!', false);
+            hideDarkOverlay();
+            updateUI();
+            updateHintUI();
+            guessInput.focus();
+            console.log('🤫 Gizli sayı:', secretNumber);
+        }
+
+        // ============================================================
+        // TAHMİN ET
+        // ============================================================
+        async function handleGuess() {
+            if (!currentUser) {
+                setMessage('⚠️ Lütfen önce giriş yap!', true);
+                return;
+            }
+
+            if (gameOver) {
+                setMessage('⛔ Oyun bitti. Yeni oyun başlat.', true);
+                return;
+            }
+
+            const raw = guessInput.value.trim();
+            if (!isValidGuess(raw)) {
+                setMessage('❌ Geçersiz! 4 rakam, 0 başta olmaz.', true);
+                guessInput.value = '';
+                guessInput.focus();
+                return;
+            }
+
+            const guess = raw;
+            const { bulls, cows } = calculateBullsCows(guess, secretNumber);
+            const analysis = analyzeGuess(guess, secretNumber);
+
+            let correctDigits = [];
+            let wrongPlaceDigits = [];
+            if (easyMode) {
+                for (let item of analysis) {
+                    if (item.status === 'correct') correctDigits.push(item.digit);
+                    else if (item.status === 'wrongPlace') wrongPlaceDigits.push(item.digit);
+                }
+            }
+
+            history.push({
+                guess,
+                bulls,
+                cows,
+                points: 0,
+                correctDigits,
+                wrongPlaceDigits
+            });
+            totalGuesses++;
+            remaining--;
+
+            if (easyMode) {
+                updateGuessDisplay(analysis);
+            } else {
+                guessDisplay.innerHTML =
+                    `<span style="color:inherit; letter-spacing:6px; font-size:26px;">${guess}</span>`;
+            }
+
+            // KAZANMA
+            if (bulls === 4) {
+                gameOver = true;
+                const earnedPoints = calculateWinScore(totalGuesses, easyMode);
+                currentScore = earnedPoints;
+                history[history.length - 1].points = earnedPoints;
+
+                // Skoru veritabanına kaydet
+                const saved = await saveGameScore(earnedPoints, totalGuesses, easyMode ? 'easy' : 'hard');
+
+                setMessage(
+                    `🎉 TEBRİKLER! ${guess} doğru! ${totalGuesses} tahminde bildin! +${earnedPoints} puan ${saved ? '💾 Kaydedildi!' : '⚠️ Kaydedilemedi!'}`,
+                    false);
+                fireConfetti();
+                updateUI();
+                guessBtn.disabled = true;
+                guessInput.disabled = true;
+
+                // Lider tablosunu güncelle
+                await loadScoreboard();
+                return;
+            }
+
+            // KAYBETME
+            if (remaining === 0) {
+                gameOver = true;
+                currentScore = 0;
+                setMessage(`💀 Kaybettin. Gizli sayı: ${secretNumber}`, true);
+                updateUI();
+                guessBtn.disabled = true;
+                guessInput.disabled = true;
+                showDarkOverlay(secretNumber);
+                return;
+            }
+
+            // Devam
+            let msg = `✅ ${guess} → 🐂${bulls} 🐄${cows} | Kalan: ${remaining}`;
+            if (easyMode && wrongPlaceDigits.length > 0) {
+                msg += ` | ⚠️ Yanlış yerde: ${wrongPlaceDigits.join(', ')}`;
+            }
+            setMessage(msg, false);
+            guessInput.value = '';
+            updateUI();
+            guessInput.focus();
+        }
+
+        // ============================================================
+        // TEMA
+        // ============================================================
+        function applyTheme(theme) {
+            document.body.className = document.body.className
+                .split(' ')
+                .filter(c => !c.startsWith('theme-'))
+                .join(' ');
+            document.body.classList.add('theme-' + theme);
+            themeSelect.value = theme;
+            localStorage.setItem('theme', theme);
+        }
+
+        // ============================================================
+        // OLAY DİNLEYİCİLER
+        // ============================================================
+        // Login
+        loginBtn.addEventListener('click', async () => {
+            const username = loginUsername.value.trim();
+            const password = loginPassword.value.trim();
+            if (!username || !password) {
+                loginError.textContent = '❌ Lütfen tüm alanları doldur!';
+                return;
+            }
+            if (isLoginMode) {
+                await login(username, password);
+            } else {
+                await register(username, password);
+            }
+        });
+
+        registerBtn.addEventListener('click', async () => {
+            const username = loginUsername.value.trim();
+            const password = loginPassword.value.trim();
+            if (!username || !password) {
+                loginError.textContent = '❌ Lütfen tüm alanları doldur!';
+                return;
+            }
+            await register(username, password);
+        });
+
+        toggleMode.addEventListener('click', () => {
+            isLoginMode = !isLoginMode;
+            if (isLoginMode) {
+                loginBtn.textContent = 'Giriş Yap';
+                registerBtn.style.display = 'block';
+                toggleMode.textContent = 'Hesabın yok mu? Kayıt ol';
+                loginSub.textContent = 'Hesabınla devam et';
+            } else {
+                loginBtn.textContent = 'Kayıt Ol';
+                registerBtn.style.display = 'none';
+                toggleMode.textContent = 'Zaten hesabın var mı? Giriş yap';
+                loginSub.textContent = 'Yeni hesap oluştur';
+            }
+            loginError.textContent = '';
+        });
+
+        // Enter tuşu ile login
+        loginPassword.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') loginBtn.click();
+        });
+        loginUsername.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') loginPassword.focus();
+        });
+
+        // Oyun
+        guessBtn.addEventListener('click', handleGuess);
+        guessInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleGuess();
+            }
+        });
+        guessInput.addEventListener('input', function() {
+            this.value = this.value.replace(/\D/g, '').slice(0, 4);
+        });
+
+        newGameBtn.addEventListener('click', newGame);
+        hintBtn.addEventListener('click', useHint);
+        loseCloseBtn.addEventListener('click', hideDarkOverlay);
+        darkOverlay.addEventListener('click', (e) => {
+            if (e.target === darkOverlay) hideDarkOverlay();
+        });
+
+        easyModeBtn.addEventListener('click', () => {
+            if (!gameOver) {
+                setMessage('⚠️ Oyun devam ederken mod değiştiremezsin!', true);
+                return;
+            }
+            if (!easyMode) setMode(true);
+        });
+
+        hardModeBtn.addEventListener('click', () => {
+            if (!gameOver) {
+                setMessage('⚠️ Oyun devam ederken mod değiştiremezsin!', true);
+                return;
+            }
+            if (easyMode) setMode(false);
+        });
+
+        themeSelect.addEventListener('change', (e) => applyTheme(e.target.value));
+
+        // Scoreboard
+        refreshBtn.addEventListener('click', loadScoreboard);
+
+        // Logout
+        logoutBtn.addEventListener('click', logout);
+
+        // ============================================================
+        // BAŞLANGIÇ
+        // ============================================================
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        applyTheme(savedTheme);
+
+        setInterval(updateHintUI, 1000);
+
+        // Login modal'ı göster
+        loginModal.classList.remove('hidden');
+
+        // Gizli sayıyı hazırla (girişten sonra newGame ile başlayacak)
+        secretNumber = generateSecret();
+
+        console.log('🚀 Oyun başlatıldı!');
+        console.log('📝 Giriş yaparak oyuna başlayabilirsin.');
+    </script>
+
+</body>
+</html>
